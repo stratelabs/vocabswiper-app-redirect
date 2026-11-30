@@ -13,10 +13,16 @@
     html,body{height:100%;margin:0;background:#1E1F25;color:#fff;
       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
       display:flex;align-items:center;justify-content:center;text-align:center}
-    .wrap{padding:24px;max-width:340px}
+    .wrap{padding:24px 16px;max-width:340px;width:100%}
     h1{font-size:22px;font-weight:800;margin:0 0 8px}
     p{opacity:.6;margin:6px 0 18px;line-height:1.4}
     a{color:#5A98F2;font-weight:700;text-decoration:none;font-size:17px}
+    .pic{width:96px;height:96px;border-radius:50%;margin:0 auto 14px;background:#2C2E36 center/cover no-repeat;
+      display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:800;color:#5A98F2}
+    .btn{display:block;padding:15px 18px;border-radius:999px;font-weight:700;font-size:17px;margin-top:10px}
+    .main{background:#5A98F2;color:#fff}
+    .alt{background:#2C2E36;color:#fff}
+    .id{font:600 15px ui-monospace,Menlo,monospace;letter-spacing:2px;opacity:.7;margin-top:16px}
   </style>
 </head>
 <body>
@@ -26,15 +32,55 @@
   </div>
   <script>
     (function () {
-      // Android to Google Play, everything else (iPhone, iPad, desktop) to
-      // the App Store. The .app names are for people who want the app, so
-      // they go to a store listing rather than to vocabswiper.com.
       var IOS = 'https://apps.apple.com/app/id6782795150';
       var ANDROID = 'https://play.google.com/store/apps/details?id=com.stratelabs.vocab';
+      var API = 'https://mnibwjag2z.us-east-1.awsapprunner.com';
       var ua = navigator.userAgent || navigator.vendor || window.opera || '';
-      var url = /android/i.test(ua) ? ANDROID : IOS;
-      document.getElementById('store').href = url;
-      location.replace(url);
+      var android = /android/i.test(ua);
+
+      // A friend link: vocabswiper.app/add/<public id>. The app opens it
+      // directly when installed (universal link / app link). Here, it wasn't:
+      // show whose link it is and the way to the app, carrying the id along
+      // (Play's install referrer on Android, the clipboard on iPhone) so the
+      // app can offer to add them after install.
+      var m = location.pathname.match(/^\/add\/([A-Za-z0-9]{6})\/?$/);
+      if (!m) {
+        // Android to Google Play, everything else to the App Store. The .app
+        // names are for people who want the app, so they go to a store listing.
+        var url = android ? ANDROID : IOS;
+        document.getElementById('store').href = url;
+        location.replace(url);
+        return;
+      }
+      var id = m[1].toUpperCase();
+      var link = 'https://vocabswiper.app/add/' + id;
+      var play = ANDROID + '&referrer=' + encodeURIComponent('add=' + id);
+      document.title = 'Add me on Vocab Swiper';
+      var wrap = document.getElementById('wrap');
+      wrap.innerHTML =
+        '<div class="pic" id="pic">' + id.charAt(0) + '</div>' +
+        '<h1 id="h">Add me as a friend</h1>' +
+        '<p>Learn a language with short videos and practise with friends on Vocab Swiper.</p>' +
+        '<a class="btn main" id="get" href="' + (android ? play : IOS) + '">Get Vocab Swiper</a>' +
+        '<a class="btn alt" href="com.stratelabs.vocab://add/' + id + '">I have the app</a>' +
+        '<div class="id">ID ' + id.slice(0, 3) + ' ' + id.slice(3) + '</div>';
+      // iPhone: the App Store can't carry the id, so it goes on the clipboard;
+      // the app looks for it once after install.
+      document.getElementById('get').addEventListener('click', function () {
+        if (!android && navigator.clipboard) { try { navigator.clipboard.writeText(link); } catch (e) {} }
+      });
+      fetch(API + '/social/public?public_id=' + id)
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (c) {
+          if (!c) return;
+          if (c.display_name) document.getElementById('h').textContent = 'Add ' + c.display_name + ' as a friend';
+          if (c.avatar_url) {
+            var pic = document.getElementById('pic');
+            pic.textContent = '';
+            pic.style.backgroundImage = 'url("' + String(c.avatar_url).replace(/"/g, '') + '")';
+          }
+        })
+        .catch(function () {});
     })();
   </script>
 </body>

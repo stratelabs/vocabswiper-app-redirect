@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.stratelabs.vocab",
+      "sha256_cert_fingerprints": ["67:84:A2:A7:EE:F1:71:F3:E2:93:26:09:FB:FB:26:05:BE:AE:2D:F3:2E:A7:3C:C2:9D:B2:88:3C:0A:83:28:0E"]
+    }
+  }
+]
