@@ -38,6 +38,70 @@
       var ua = navigator.userAgent || navigator.vendor || window.opera || '';
       var android = /android/i.test(ua);
 
+      // App Store campaign links need the account's provider id (App Store
+      // Connect > App Analytics > campaign link generator, the pt= number).
+      // Left empty, iPhone links simply go out without campaign tags.
+      var PT = '';
+      function appStore(ct) {
+        return PT && ct ? IOS + '?pt=' + PT + '&ct=' + encodeURIComponent(ct).slice(0, 40) + '&mt=8' : IOS;
+      }
+      // Google Play hands this string to the app on first launch (Install
+      // Referrer), so the source survives the store on Android.
+      function playStore(source, campaign) {
+        var ref = 'utm_source=' + source + '&utm_medium=link' + (campaign ? '&utm_campaign=' + campaign : '');
+        return ANDROID + '&referrer=' + encodeURIComponent(ref);
+      }
+      function go(url) {
+        document.getElementById('store').href = url;
+        location.replace(url);
+      }
+
+      // Our own links: vocabswiper.app/go/<channel>[/<campaign>], for example
+      // /go/tiktok or /go/instagram/bio. Straight to the store, tagged.
+      var g = location.pathname.match(/^\/go\/([A-Za-z0-9_-]{2,24})(?:\/([A-Za-z0-9_-]{1,24}))?\/?$/);
+      if (g) {
+        var channel = g[1].toLowerCase(), camp = (g[2] || '').toLowerCase();
+        go(android ? playStore(channel, camp) : appStore(camp ? channel + '-' + camp : channel));
+        return;
+      }
+
+      // A creator or affiliate link: vocabswiper.app/c/<CODE>. Android goes
+      // straight to Play with the code in the referrer. iPhone needs a tap
+      // (the clipboard can only be written from one), so it gets a small page.
+      var c = location.pathname.match(/^\/c\/([A-Za-z0-9]{3,20})\/?$/);
+      if (c) {
+        var code = c[1].toUpperCase();
+        var cplay = playStore('creator', code), cios = appStore(code);
+        if (android) { go(cplay); return; }
+        var lang = (navigator.language || 'en').slice(0, 2).toLowerCase();
+        var T = {
+          en: ['A free month of Vocab Swiper Pro', 'Learn a language with short videos. Your code:',
+               'In the app: Profile, then "Have a code?"', 'Get Vocab Swiper', 'Get it on Google Play'],
+          pt: ['Um mês grátis de Vocab Swiper Pro', 'Aprenda um idioma com vídeos curtos. Seu código:',
+               'No app: Perfil, depois "Tem um código?"', 'Baixar Vocab Swiper', 'Baixar no Google Play'],
+          es: ['Un mes gratis de Vocab Swiper Pro', 'Aprende un idioma con videos cortos. Tu código:',
+               'En la app: Perfil, luego "¿Tienes un código?"', 'Descargar Vocab Swiper', 'Descargar en Google Play']
+        }[lang] || null;
+        if (!T) T = ['A free month of Vocab Swiper Pro', 'Learn a language with short videos. Your code:',
+                     'In the app: Profile, then "Have a code?"', 'Get Vocab Swiper', 'Get it on Google Play'];
+        var phone = /iphone|ipad|ipod/i.test(ua);
+        document.title = T[0];
+        document.getElementById('wrap').innerHTML =
+          '<div class="pic" style="background-image:url(/icon.png?v=4);border-radius:22px"></div>' +
+          '<h1>' + T[0] + '</h1>' +
+          '<p>' + T[1] + '</p>' +
+          '<div class="id" style="font-size:24px;opacity:1;margin:0 0 6px">' + code + '</div>' +
+          '<p style="font-size:14px">' + T[2] + '</p>' +
+          '<a class="btn main" id="get" href="' + cios + '">' + T[3] + '</a>' +
+          (phone ? '' : '<a class="btn alt" href="' + cplay + '">' + T[4] + '</a>');
+        // The App Store can't carry the code, so it goes on the clipboard for
+        // the app to find on first launch.
+        document.getElementById('get').addEventListener('click', function () {
+          if (navigator.clipboard) { try { navigator.clipboard.writeText('https://vocabswiper.app/c/' + code); } catch (e) {} }
+        });
+        return;
+      }
+
       // A friend link: vocabswiper.app/add/<public id>. The app opens it
       // directly when installed (universal link / app link). Here, it wasn't:
       // show whose link it is and the way to the app, carrying the id along
@@ -47,9 +111,7 @@
       if (!m) {
         // Android to Google Play, everything else to the App Store. The .app
         // names are for people who want the app, so they go to a store listing.
-        var url = android ? ANDROID : IOS;
-        document.getElementById('store').href = url;
-        location.replace(url);
+        go(android ? ANDROID : IOS);
         return;
       }
       var id = m[1].toUpperCase();
