@@ -9,6 +9,18 @@
   <link rel="icon" type="image/png" href="/favicon-dark.png?v=5" media="(prefers-color-scheme: dark)">
   <link rel="icon" type="image/png" href="/favicon.png?v=5">
   <link rel="apple-touch-icon" href="/icon.png?v=4">
+  <!-- Link previews (WhatsApp, iMessage, Instagram, Telegram). Every path on
+       vocabswiper.app is served by this page, so these are the same for all:
+       a crawler runs no script. -->
+  <meta name="description" content="Learn a language with short videos. Tap any word to see what it means." />
+  <meta property="og:site_name" content="Vocab Swiper" />
+  <meta property="og:title" content="Watch this on Vocab Swiper" />
+  <meta property="og:description" content="Learn a language with short videos. Tap any word to see what it means." />
+  <meta property="og:image" content="https://vocabswiper.app/icon.png?v=4" />
+  <meta property="og:image:width" content="512" />
+  <meta property="og:image:height" content="512" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary" />
   <style>
     html,body{height:100%;margin:0;background:#1E1F25;color:#fff;
       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
@@ -23,6 +35,13 @@
     .main{background:#5A98F2;color:#fff}
     .alt{background:#2C2E36;color:#fff}
     .id{font:600 15px ui-monospace,Menlo,monospace;letter-spacing:2px;opacity:.7;margin-top:16px}
+    .thumb{position:relative;width:100%;aspect-ratio:9/16;max-height:52vh;border-radius:18px;margin:0 auto 16px;
+      background:#2C2E36 center/cover no-repeat}
+    .thumb.wide{aspect-ratio:16/9}
+    .play{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;
+      background:rgba(0,0,0,.55)}
+    .play:after{content:"";position:absolute;left:26px;top:20px;border-style:solid;border-width:12px 0 12px 20px;
+      border-color:transparent transparent transparent #fff}
   </style>
 </head>
 <body>
@@ -102,6 +121,44 @@
         return;
       }
 
+      // A shared video: vocabswiper.app/v/<YouTube id>?k=s|l&r=<public id>.
+      // The app opens it directly when installed. Here it wasn't: the video's
+      // picture and the way to the app, carrying the link along (Play's
+      // install referrer on Android, the clipboard on iPhone) so the app
+      // opens that video after install and counts the sharer's invite.
+      var v = location.pathname.match(/^\/v\/([A-Za-z0-9_-]{11})\/?$/);
+      if (v) {
+        var vid = v[1];
+        var q = new URLSearchParams(location.search);
+        var kind = q.get('k') === 'l' ? 'l' : 's';
+        var by = (q.get('r') || '').toUpperCase();
+        if (!/^[A-Z0-9]{6,8}$/.test(by)) by = '';
+        var vlink = 'https://vocabswiper.app/v/' + vid + '?k=' + kind + (by ? '&r=' + by : '');
+        var vref = 'v=' + vid + '&k=' + kind + (by ? '&r=' + by : '');
+        var vplay = ANDROID + '&referrer=' + encodeURIComponent(vref);
+        var vlang = (navigator.language || 'en').slice(0, 2).toLowerCase();
+        var VT = {
+          en: ['Watch this clip on Vocab Swiper', 'Tap any word in the captions to see what it means.', 'Get Vocab Swiper', 'Get it on Google Play', 'A free month of Pro from your friend.'],
+          pt: ['Assista a este vídeo no Vocab Swiper', 'Toque em qualquer palavra da legenda para ver o que significa.', 'Baixar Vocab Swiper', 'Baixar no Google Play', 'Um mês grátis de Pro do seu amigo.'],
+          es: ['Mira este video en Vocab Swiper', 'Toca cualquier palabra de los subtítulos para ver qué significa.', 'Descargar Vocab Swiper', 'Descargar en Google Play', 'Un mes gratis de Pro de tu amigo.']
+        }[vlang] || null;
+        if (!VT) VT = ['Watch this clip on Vocab Swiper', 'Tap any word in the captions to see what it means.', 'Get Vocab Swiper', 'Get it on Google Play', 'A free month of Pro from your friend.'];
+        var vphone = /iphone|ipad|ipod/i.test(ua);
+        document.title = VT[0];
+        document.getElementById('wrap').innerHTML =
+          '<div class="thumb' + (kind === 'l' ? ' wide' : '') + '" style="background-image:url(https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg)"><div class="play"></div></div>' +
+          '<h1>' + VT[0] + '</h1>' +
+          '<p>' + VT[1] + (by ? '<br>' + VT[4] : '') + '</p>' +
+          '<a class="btn main" id="get" href="' + (android ? vplay : IOS) + '">' + VT[2] + '</a>' +
+          (vphone || android ? '' : '<a class="btn alt" href="' + vplay + '">' + VT[3] + '</a>');
+        // iPhone: the App Store can't carry the link, so it goes on the
+        // clipboard; the app looks for it once after install.
+        document.getElementById('get').addEventListener('click', function () {
+          if (!android && navigator.clipboard) { try { navigator.clipboard.writeText(vlink); } catch (e) {} }
+        });
+        return;
+      }
+
       // A friend link: vocabswiper.app/add/<public id>. The app opens it
       // directly when installed (universal link / app link). Here, it wasn't:
       // show whose link it is and the way to the app, carrying the id along
@@ -122,7 +179,7 @@
       wrap.innerHTML =
         '<div class="pic" id="pic">' + id.charAt(0) + '</div>' +
         '<h1 id="h">Add me as a friend</h1>' +
-        '<p>Learn a language with short videos and practise with friends on Vocab Swiper.</p>' +
+        '<p>Learn a language with short videos and practise with friends on Vocab Swiper. You both get a free month of Pro.</p>' +
         '<a class="btn main" id="get" href="' + (android ? play : IOS) + '">Get Vocab Swiper</a>' +
         '<a class="btn alt" href="com.stratelabs.vocab://add/' + id + '">I have the app</a>' +
         '<div class="id">ID ' + id.slice(0, 3) + ' ' + id.slice(3) + '</div>';
